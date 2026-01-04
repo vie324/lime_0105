@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Salon Management Consulting Dashboard v4</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans JP', sans-serif; background-color: #f8fafc; }
+        .chart-container { position: relative; width: 100%; height: 300px; max-height: 400px; }
+        .card { background-color: white; border-radius: 0.75rem; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06); padding: 1.5rem; }
+        .sidebar-link { transition: all 0.2s; border-left: 3px solid transparent; }
+        .sidebar-link:hover, .sidebar-link.active { background-color: #f1f5f9; border-left-color: #4f46e5; color: #4f46e5; }
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .status-critical { background-color: #fef2f2; border-left: 4px solid #ef4444; }
+        .status-warning { background-color: #fffbeb; border-left: 4px solid #f59e0b; }
+        .status-good { border-left: 4px solid #10b981; }
+        
+        .badge { display: inline-flex; align-items: center; padding: 0.125rem 0.5rem; border-radius: 9999px; font-size: 0.7rem; font-weight: 600; margin-right: 0.25rem; margin-bottom: 0.25rem; }
+        .badge-red { background-color: #fee2e2; color: #991b1b; }
+        .badge-orange { background-color: #ffedd5; color: #9a3412; }
+        .badge-blue { background-color: #dbeafe; color: #1e40af; }
+    </style>
+</head>
+<body class="text-slate-800 h-screen flex overflow-hidden">
+
+    <!-- Sidebar -->
+    <aside class="w-64 bg-white border-r border-slate-200 flex-shrink-0 hidden md:flex flex-col z-20">
+        <div class="p-6 flex items-center justify-center border-b border-slate-100">
+            <div class="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center mr-3">
+                <span class="text-white font-bold text-lg">S</span>
+            </div>
+            <h1 class="text-xl font-bold text-slate-800 tracking-tight">SalonStrategy</h1>
+        </div>
+        <nav class="flex-1 overflow-y-auto py-4">
+            <ul>
+                <li><a href="#" onclick="showSection('summary')" id="nav-summary" class="sidebar-link active block py-3 px-6 text-slate-600 font-medium">経営サマリー (Gap分析)</a></li>
+                <li><a href="#" onclick="showSection('strategy')" id="nav-strategy" class="sidebar-link block py-3 px-6 text-slate-600 font-medium">戦略シミュレーター</a></li>
+                <li><a href="#" onclick="showSection('marketing')" id="nav-marketing" class="sidebar-link block py-3 px-6 text-slate-600 font-medium">課題分析 (集客/単価)</a></li>
+                <li><a href="#" onclick="showSection('stores')" id="nav-stores" class="sidebar-link block py-3 px-6 text-slate-600 font-medium">全店舗 課題診断リスト <span class="bg-rose-500 text-white text-xs px-2 py-0.5 rounded ml-2">重要</span></a></li>
+            </ul>
+        </nav>
+        <div class="p-4 border-t border-slate-100">
+            <div class="bg-indigo-50 rounded-lg p-4">
+                <p class="text-xs font-semibold text-indigo-800 mb-1">目標: 年商5.5億</p>
+                <div class="w-full bg-indigo-200 rounded-full h-2.5">
+                    <div class="bg-indigo-600 h-2.5 rounded-full" style="width: 71%"></div>
+                </div>
+                <p class="text-xs text-indigo-600 mt-2 text-right">現在予測: 3.9億</p>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col overflow-hidden relative">
+        <!-- Mobile Header -->
+        <header class="md:hidden bg-white border-b border-slate-200 p-4 flex justify-between items-center z-10">
+            <div class="font-bold text-lg text-indigo-600">SalonStrategy</div>
+            <button onclick="toggleMobileMenu()" class="text-slate-500 focus:outline-none">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+            </button>
+        </header>
+
+        <!-- Mobile Menu Overlay -->
+        <div id="mobile-menu" class="absolute inset-0 bg-white z-50 transform translate-x-full transition-transform duration-300 md:hidden flex flex-col">
+            <div class="p-4 flex justify-end">
+                <button onclick="toggleMobileMenu()" class="text-slate-500">✕ 閉じる</button>
+            </div>
+            <nav class="flex-1 px-4">
+                <a href="#" onclick="showSection('summary'); toggleMobileMenu()" class="block py-4 border-b border-slate-100 text-lg font-medium">経営サマリー</a>
+                <a href="#" onclick="showSection('strategy'); toggleMobileMenu()" class="block py-4 border-b border-slate-100 text-lg font-medium">戦略シミュレーター</a>
+                <a href="#" onclick="showSection('marketing'); toggleMobileMenu()" class="block py-4 border-b border-slate-100 text-lg font-medium">課題分析</a>
+                <a href="#" onclick="showSection('stores'); toggleMobileMenu()" class="block py-4 border-b border-slate-100 text-lg font-medium">全店舗診断リスト</a>
+            </nav>
+        </div>
+
+        <!-- Scrollable Content Area -->
+        <div class="flex-1 overflow-y-auto p-4 md:p-8 custom-scroll bg-slate-50" id="main-scroll">
+            
+            <!-- SECTION: SUMMARY -->
+            <section id="section-summary" class="space-y-6">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-2">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-800">経営サマリー：目標達成へのロードマップ</h2>
+                        <p class="text-slate-500 mt-1">現在の着地見込と目標（5.5億〜6億）とのギャップ分析</p>
+                    </div>
+                    <div class="mt-4 md:mt-0 bg-white px-4 py-2 rounded-full border border-slate-200 shadow-sm text-sm font-medium text-slate-600">
+                        <span class="w-2 h-2 rounded-full bg-green-500 inline-block mr-2"></span>期末: 2025年8月 (残り8ヶ月)
+                    </div>
+                </div>
+
+                <!-- KPI Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="card border-l-4 border-slate-300">
+                        <p class="text-sm text-slate-500 font-medium">今期売上目標</p>
+                        <p class="text-2xl font-bold text-slate-800 mt-1">¥550,000,000</p>
+                        <p class="text-xs text-slate-400 mt-1">最低ライン 5.0億</p>
+                    </div>
+                    <div class="card border-l-4 border-rose-400">
+                        <p class="text-sm text-slate-500 font-medium">現状着地見込 (対策前)</p>
+                        <p class="text-2xl font-bold text-slate-800 mt-1">¥393,374,523</p>
+                        <p class="text-xs text-rose-500 mt-1 font-semibold">▼ 目標比 71%</p>
+                    </div>
+                    <div class="card border-l-4 border-rose-500 bg-rose-50">
+                        <p class="text-sm text-rose-700 font-medium">GAP (要対策額)</p>
+                        <p class="text-2xl font-bold text-rose-600 mt-1">¥156,625,477</p>
+                        <p class="text-xs text-rose-600 mt-1">約1.5億円の不足</p>
+                    </div>
+                    <div class="card border-l-4 border-indigo-500">
+                        <p class="text-sm text-slate-500 font-medium">戦略実行後の着地見込</p>
+                        <p class="text-2xl font-bold text-indigo-600 mt-1" id="simulated-revenue-display">¥393,374,523</p>
+                        <p class="text-xs text-indigo-500 mt-1" id="simulated-gap-display">GAP残り: 1.5億</p>
+                    </div>
+                </div>
+
+                <!-- Chart: Gap Analysis -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="card col-span-2 lg:col-span-2">
+                        <h3 class="text-lg font-bold text-slate-800 mb-4">売上予測ウォーターフォールチャート</h3>
+                        <div class="chart-container">
+                            <canvas id="waterfallChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <!-- Quick Actions -->
+                    <div class="card bg-slate-800 text-white flex flex-col justify-center">
+                        <h3 class="text-lg font-bold mb-2">優先アクション</h3>
+                        <p class="text-slate-300 text-sm mb-6">全店舗診断に基づく推奨施策</p>
+                        <ul class="space-y-4 text-sm">
+                            <li class="flex items-start">
+                                <span class="bg-indigo-500 p-1 rounded mr-3 mt-0.5 text-xs">投資</span>
+                                <div>
+                                    <span class="font-bold block">優良加盟店の買収 (直営化)</span>
+                                    <span class="text-slate-400 text-xs">月商120万超の店舗を直営化し、全額をPLに計上。</span>
+                                </div>
+                            </li>
+                            <li class="flex items-start">
+                                <span class="bg-amber-500 p-1 rounded mr-3 mt-0.5 text-xs">改善</span>
+                                <div>
+                                    <span class="font-bold block">既存店の集客・単価底上げ</span>
+                                    <span class="text-slate-400 text-xs">新規50名未満、単価6,000円未満の店舗を標準値へ。</span>
+                                </div>
+                            </li>
+                            <li class="flex items-start">
+                                <span class="bg-rose-500 p-1 rounded mr-3 mt-0.5 text-xs">改革</span>
+                                <div>
+                                    <span class="font-bold block">赤字店舗の撤退・売却</span>
+                                    <span class="text-slate-400 text-xs">錦糸町・仙台など構造的赤字店舗の整理。</span>
+                                </div>
+                            </li>
+                        </ul>
+                        <button onclick="showSection('strategy')" class="mt-8 bg-white text-indigo-900 py-2 px-4 rounded font-bold hover:bg-indigo-50 transition w-full text-center">
+                            シミュレーションへ移動
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION: STRATEGY SIMULATOR -->
+            <section id="section-strategy" class="space-y-6 hidden">
+                <div class="mb-4">
+                    <h2 class="text-2xl font-bold text-slate-800">戦略シミュレーター</h2>
+                    <p class="text-slate-500 mt-1">「新規買収」などの攻めと、「既存店改善」による守りの両面から、目標達成への道筋を探ります。</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <!-- Control Panel 1: Growth -->
+                    <div class="card bg-white border border-slate-200">
+                        <div class="pb-4 border-b border-slate-100 mb-4">
+                            <h3 class="font-bold text-slate-700 mb-1 flex items-center">
+                                <span class="w-6 h-6 rounded bg-blue-100 text-blue-600 flex items-center justify-center text-xs mr-2">1</span>
+                                外部成長 (M&A・新ブランド)
+                            </h3>
+                            <p class="text-xs text-slate-400">他店買収や新ブランド導入によるトップライン向上</p>
+                        </div>
+                        
+                        <div class="space-y-6">
+                            <div>
+                                <div class="flex justify-between mb-2">
+                                    <label class="text-sm text-slate-600">加盟店買収 (直営化)</label>
+                                    <span class="font-bold text-indigo-600" id="val-acq">0店舗</span>
+                                </div>
+                                <input type="range" id="slider-acq" min="0" max="15" value="0" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                                <p class="text-xs text-slate-400 mt-1">想定: 1店舗あたり +180万円/月</p>
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between mb-2">
+                                    <label class="text-sm text-slate-600">LUMISS (新ブランド) 導入</label>
+                                    <span class="font-bold text-purple-600" id="val-lumiss">0席</span>
+                                </div>
+                                <input type="range" id="slider-lumiss" min="0" max="50" value="0" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-purple-600">
+                                <p class="text-xs text-slate-400 mt-1">想定: 1席あたり +20万円/月</p>
+                            </div>
+
+                            <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                                <span class="text-sm text-slate-600">OEM・物販展開 (2600万)</span>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="check-oem" class="sr-only peer">
+                                    <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Control Panel 2: Improvement (New) -->
+                    <div class="card bg-white border border-amber-200">
+                        <div class="pb-4 border-b border-amber-100 mb-4">
+                            <h3 class="font-bold text-amber-700 mb-1 flex items-center">
+                                <span class="w-6 h-6 rounded bg-amber-100 text-amber-600 flex items-center justify-center text-xs mr-2">2</span>
+                                既存店の底上げ (店舗改善)
+                            </h3>
+                            <p class="text-xs text-slate-400">課題店舗のパフォーマンスを標準レベルまで引き上げ</p>
+                        </div>
+
+                        <div class="space-y-6">
+                            <div>
+                                <div class="flex justify-between mb-2">
+                                    <label class="text-sm text-slate-600">集客課題の改善</label>
+                                    <span class="font-bold text-amber-600" id="val-imp-cust">0店舗</span>
+                                </div>
+                                <input type="range" id="slider-imp-cust" min="0" max="0" value="0" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-amber-500">
+                                <div class="flex justify-between mt-1">
+                                    <p class="text-xs text-slate-400">対象: 新規50名未満の店舗</p>
+                                    <p class="text-xs text-amber-600 font-bold" id="impact-cust">+¥0</p>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between mb-2">
+                                    <label class="text-sm text-slate-600">単価課題の改善</label>
+                                    <span class="font-bold text-amber-600" id="val-imp-price">0店舗</span>
+                                </div>
+                                <input type="range" id="slider-imp-price" min="0" max="0" value="0" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-amber-500">
+                                <div class="flex justify-between mt-1">
+                                    <p class="text-xs text-slate-400">対象: 単価¥6,000未満の店舗</p>
+                                    <p class="text-xs text-amber-600 font-bold" id="impact-price">+¥0</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Simulation Result -->
+                <div class="card bg-slate-50">
+                    <h3 class="text-lg font-bold text-slate-800 mb-4">シミュレーション結果</h3>
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="col-span-1 space-y-4">
+                            <div class="p-4 bg-white rounded-lg shadow-sm">
+                                <p class="text-xs text-slate-500">追加売上合計</p>
+                                <p class="text-2xl font-bold text-indigo-600 mt-1" id="sim-added-total">¥0</p>
+                            </div>
+                            <div class="p-4 bg-white rounded-lg shadow-sm">
+                                <p class="text-xs text-slate-500">修正後 年商着地</p>
+                                <p class="text-2xl font-bold text-slate-800 mt-1" id="sim-final-total">¥393,374,523</p>
+                            </div>
+                            <div class="p-4 bg-white rounded-lg shadow-sm border border-slate-200" id="sim-gap-box">
+                                <p class="text-xs text-slate-500">目標(5.5億)まで</p>
+                                <p class="text-2xl font-bold text-rose-600 mt-1" id="sim-gap-remain">あと ¥1.5億</p>
+                            </div>
+                        </div>
+                        <div class="col-span-2 chart-container" style="height: 200px;">
+                            <canvas id="simulationChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION: MARKETING & UNIT PRICE ANALYSIS -->
+            <section id="section-marketing" class="space-y-6 hidden">
+                <div class="mb-4">
+                    <h2 class="text-2xl font-bold text-slate-800">集客・単価 課題分析</h2>
+                    <p class="text-slate-500 mt-1">全店舗のデータを3つの指標で横断分析し、ボトルネックを可視化します。</p>
+                </div>
+
+                <!-- 3 Pillars Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                    <!-- Pillar 1: New Customers -->
+                    <div class="card border-t-4 border-rose-500">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-bold text-slate-700">1. 新規集客 危険水域</h3>
+                            <span class="bg-rose-100 text-rose-800 text-xs px-2 py-1 rounded-full">New &lt; 50</span>
+                        </div>
+                        <p class="text-sm text-slate-500 mb-4">以下の店舗は新規が枯渇しており、将来的な売上低下リスクが高い状態です。</p>
+                        
+                        <div class="mt-2 pt-2 border-t border-slate-100">
+                            <div id="alert-new-customers" class="flex flex-col gap-2">
+                                <!-- JS Populated -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pillar 2: Unit Price -->
+                    <div class="card border-t-4 border-amber-500">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-bold text-slate-700">2. 低単価 (LTV毀損)</h3>
+                            <span class="bg-amber-100 text-amber-800 text-xs px-2 py-1 rounded-full">Price &lt; ¥6,000</span>
+                        </div>
+                        <p class="text-sm text-slate-500 mb-4">客数は確保できているが単価が低く、利益を圧迫している店舗です。</p>
+                        
+                        <div class="mt-2 pt-2 border-t border-slate-100">
+                            <div id="alert-price" class="flex flex-col gap-2">
+                                <!-- JS Populated -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pillar 3: Good Performers -->
+                    <div class="card border-t-4 border-emerald-500">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-bold text-slate-700">3. ベストプラクティス</h3>
+                            <span class="bg-emerald-100 text-emerald-800 text-xs px-2 py-1 rounded-full">High Perf</span>
+                        </div>
+                        <p class="text-sm text-slate-500 mb-4">集客・単価ともに高水準。ノウハウを他店へ展開すべきモデル店舗。</p>
+                        
+                        <div class="mt-2 pt-2 border-t border-slate-100">
+                            <div id="alert-star" class="flex flex-col gap-2">
+                                <!-- JS Populated -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Analysis Chart -->
+                <div class="grid grid-cols-1 gap-6">
+                    <div class="card">
+                        <h3 class="text-lg font-bold text-slate-800 mb-4">店舗ポートフォリオ: 新規獲得数 vs 客単価</h3>
+                        <p class="text-xs text-slate-500 mb-2">
+                            <span class="inline-block w-3 h-3 bg-rose-500 rounded-full mr-1"></span>要改善(左下)
+                            <span class="inline-block w-3 h-3 bg-amber-400 rounded-full mr-1 ml-2"></span>単価課題(左上)
+                            <span class="inline-block w-3 h-3 bg-blue-400 rounded-full mr-1 ml-2"></span>集客課題(右下)
+                            <span class="inline-block w-3 h-3 bg-emerald-500 rounded-full mr-1 ml-2"></span>優良(右上)
+                        </p>
+                        <div class="chart-container">
+                            <canvas id="marketingScatterChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION: ALL STORES DIAGNOSTICS (Updated) -->
+            <section id="section-stores" class="space-y-6 hidden">
+                <div class="flex flex-col md:flex-row justify-between items-end mb-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-800">全店舗 課題診断リスト</h2>
+                        <p class="text-slate-500 mt-1">「課題」と「推奨アクション」を明確化したアクションリスト</p>
+                    </div>
+                    <div class="flex gap-2 mt-4 md:mt-0">
+                        <select id="store-sort" class="bg-white border border-slate-300 text-slate-700 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block p-2.5">
+                            <option value="status">課題深刻度順</option>
+                            <option value="revenue">売上順 (高い順)</option>
+                            <option value="price">単価順 (低い順)</option>
+                            <option value="newCust">新規数順 (少ない順)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Store Table -->
+                <div class="card overflow-hidden p-0">
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full text-sm text-left text-slate-500">
+                            <thead class="text-xs text-slate-700 uppercase bg-slate-100 border-b border-slate-200">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3">店舗名</th>
+                                    <th scope="col" class="px-6 py-3">形態</th>
+                                    <th scope="col" class="px-6 py-3">主要課題 & 現状</th>
+                                    <th scope="col" class="px-6 py-3 text-right">売上(月)</th>
+                                    <th scope="col" class="px-6 py-3 text-right">新規数</th>
+                                    <th scope="col" class="px-6 py-3 text-right">客単価</th>
+                                    <th scope="col" class="px-6 py-3">推奨アクション</th>
+                                </tr>
+                            </thead>
+                            <tbody id="store-table-body" class="bg-white divide-y divide-slate-100">
+                                <!-- Data populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <script>
+        // --- DATA & STATE MANAGEMENT ---
+        
+        const baseData = {
+            targetAnnual: 550000000,
+            currentForecast: 393374523,
+            monthsRemaining: 8,
+            currentGap: 156625477,
+            acquisitionImpactPerMonth: 1800000, 
+            lumissImpactPerMonth: 200000,
+            oemImpactTotal: 26000000,
+            trainingImpactPerPerson: 500000,
+            // Improvement Targets
+            targetNewCust: 50,
+            targetPrice: 6000
+        };
+
+        let state = {
+            acquisitions: 0,
+            lumissBooths: 0,
+            oemEnabled: false,
+            trainingCount: 0,
+            improveCustCount: 0,
+            improvePriceCount: 0
+        };
+
+        const rawStores = [
+            // Direct Stores
+            { name: "下北沢", type: "Direct", revenue: 3825963, profit: 1569305, newCust: 68, price: 8500 },
+            { name: "立川", type: "Direct", revenue: 2977533, profit: 1035319, newCust: 59, price: 8500 },
+            { name: "川崎", type: "Direct", revenue: 2802293, profit: 867809, newCust: 60, price: 8300 },
+            { name: "錦糸町", type: "Direct", revenue: 471100, profit: -578900, newCust: 16, price: 6366 },
+            { name: "横浜", type: "Direct", revenue: 4827037, profit: 1994154, newCust: 75, price: 9000 },
+            { name: "所沢", type: "Direct", revenue: 1987256, profit: 78836, newCust: 88, price: 8300 },
+            { name: "仙台", type: "Direct", revenue: 573400, profit: -346930, newCust: 43, price: 6443 },
+            { name: "海老名", type: "Direct", revenue: 1787130, profit: 714852, newCust: 94, price: 7300 },
+            { name: "目黒", type: "Direct", revenue: 514300, profit: 0, newCust: 77, price: 5000 },
+            { name: "京橋", type: "Direct", revenue: 970694, profit: 485347, newCust: 80, price: 6500 },
+            { name: "郡山", type: "Direct", revenue: 1316493, profit: 658247, newCust: 84, price: 7000 },
+            { name: "熊谷", type: "Direct", revenue: 1128151, profit: 564076, newCust: 77, price: 7300 },
+            
+            // Franchise Stores
+            { name: "北千住(Fr)", type: "Franchise", revenue: 2358562, profit: 235856, newCust: 61, price: 9200 },
+            { name: "町田(Fr)", type: "Franchise", revenue: 1603756, profit: 165563, newCust: 74, price: 8000 },
+            { name: "調布(Fr)", type: "Franchise", revenue: 1455292, profit: 218294, newCust: 70, price: 8000 },
+            { name: "東銀座(Fr)", type: "Franchise", revenue: 1721660, profit: 282166, newCust: 60, price: 8400 },
+            { name: "浜松(Fr)", type: "Franchise", revenue: 580550, profit: 58000, newCust: 29, price: 8932 },
+            { name: "武蔵小杉(Fr)", type: "Franchise", revenue: 652500, profit: 97875, newCust: 30, price: 7500 },
+            { name: "五反田(Fr)", type: "Franchise", revenue: 2715573, profit: 245779, newCust: 80, price: 8200 },
+            { name: "新宿(Fr)", type: "Franchise", revenue: 2055686, profit: 212784, newCust: 60, price: 8400 },
+            { name: "刈谷(Fr)", type: "Franchise", revenue: 1046371, profit: 214637, newCust: 80, price: 7300 },
+            { name: "渋谷(Fr)", type: "Franchise", revenue: 618897, profit: 61890, newCust: 50, price: 7000 },
+            { name: "吉祥寺(Fr)", type: "Franchise", revenue: 2182428, profit: 327364, newCust: 40, price: 8000 },
+            { name: "岡崎(Fr)", type: "Franchise", revenue: 1525573, profit: 152557, newCust: 91, price: 7000 },
+            { name: "大曽根(Fr)", type: "Franchise", revenue: 630000, profit: 173000, newCust: 34, price: 7000 },
+            { name: "千葉(Fr)", type: "Franchise", revenue: 1116834, profit: 165842, newCust: 71, price: 5000 },
+            { name: "柏(Fr)", type: "Franchise", revenue: 1160624, profit: 226062, newCust: 68, price: 6300 },
+            { name: "つくば(Fr)", type: "Franchise", revenue: 1602000, profit: 240300, newCust: 93, price: 6000 },
+            { name: "天神(Fr)", type: "Franchise", revenue: 2055949, profit: 315595, newCust: 68, price: 5400 },
+            { name: "藤沢(Fr)", type: "Franchise", revenue: 1377367, profit: 206605, newCust: 123, price: 5200 },
+            { name: "広島(Fr)", type: "Franchise", revenue: 1074221, profit: 161133, newCust: 114, price: 5300 },
+            { name: "松本(Fr)", type: "Franchise", revenue: 1623366, profit: 243505, newCust: 225, price: 5500 }
+        ];
+
+        // Store Processing
+        function processStoreData(rawStores) {
+            return rawStores.map(s => {
+                const issues = [];
+                let action = "";
+                let severity = 0; 
+
+                if (s.profit < 0) {
+                    issues.push({type: '赤字', color: 'red'});
+                    severity = 2;
+                    action = "撤退または根本的改革";
+                }
+                if (s.newCust < 40) {
+                    issues.push({type: '新規不足', color: 'red'});
+                    severity = Math.max(severity, 2);
+                    action = action || "集客媒体・SNS運用見直し";
+                } else if (s.newCust < 60) {
+                    issues.push({type: '新規弱', color: 'orange'});
+                    severity = Math.max(severity, 1);
+                    action = action || "広告費配分調整";
+                }
+
+                if (s.price < 5500) {
+                    issues.push({type: '低単価', color: 'orange'});
+                    severity = Math.max(severity, 1);
+                    action = action || "LUMISS導入/物販強化";
+                }
+
+                if (s.type === 'Franchise' && s.revenue > 2000000) {
+                    issues.push({type: '高収益FC', color: 'blue'});
+                    action = "直営化買収交渉";
+                }
+
+                if (issues.length === 0) {
+                    issues.push({type: '順調', color: 'blue'});
+                    action = "現状維持・ノウハウ展開";
+                }
+
+                return { ...s, issues, action, severity };
+            });
+        }
+
+        const stores = processStoreData(rawStores);
+
+        // Pre-calculate potential gains for sliders
+        const lowNewCustStores = stores.filter(s => s.newCust < baseData.targetNewCust);
+        const lowPriceStores = stores.filter(s => s.price < baseData.targetPrice);
+
+        // Calculate Average Impact for sliders (Simplified for UI logic)
+        // Gain per store = (Target - Current) * Factor
+        const potentialNewCustGains = lowNewCustStores.map(s => (baseData.targetNewCust - s.newCust) * s.price);
+        const potentialPriceGains = lowPriceStores.map(s => {
+            const customers = s.revenue / s.price;
+            return (baseData.targetPrice - s.price) * customers;
+        });
+
+        // --- CHART CONFIGURATION ---
+        Chart.defaults.font.family = "'Noto Sans JP', sans-serif";
+        Chart.defaults.color = '#64748b';
+
+        let waterfallChart, simulationChart, marketingScatterChart;
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+            renderStoreTable();
+            analyzeMarketingIssues();
+            
+            // Set slider max values based on store counts
+            const sliderCust = document.getElementById('slider-imp-cust');
+            sliderCust.max = lowNewCustStores.length;
+            
+            const sliderPrice = document.getElementById('slider-imp-price');
+            sliderPrice.max = lowPriceStores.length;
+
+            updateSimulation(); 
+            
+            // Event Listeners
+            document.getElementById('slider-acq').addEventListener('input', (e) => {
+                state.acquisitions = parseInt(e.target.value);
+                document.getElementById('val-acq').textContent = state.acquisitions + "店舗";
+                updateSimulation();
+            });
+            document.getElementById('slider-lumiss').addEventListener('input', (e) => {
+                state.lumissBooths = parseInt(e.target.value);
+                document.getElementById('val-lumiss').textContent = state.lumissBooths + "席";
+                updateSimulation();
+            });
+            document.getElementById('check-oem').addEventListener('change', (e) => {
+                state.oemEnabled = e.target.checked;
+                updateSimulation();
+            });
+            document.getElementById('slider-imp-cust').addEventListener('input', (e) => {
+                state.improveCustCount = parseInt(e.target.value);
+                document.getElementById('val-imp-cust').textContent = state.improveCustCount + "店舗";
+                updateSimulation();
+            });
+            document.getElementById('slider-imp-price').addEventListener('input', (e) => {
+                state.improvePriceCount = parseInt(e.target.value);
+                document.getElementById('val-imp-price').textContent = state.improvePriceCount + "店舗";
+                updateSimulation();
+            });
+            document.getElementById('store-sort').addEventListener('change', (e) => {
+                renderStoreTable(e.target.value);
+            });
+        });
+
+        // --- CORE LOGIC: SIMULATION ---
+        function updateSimulation() {
+            // 1. External Growth
+            const acqGain = state.acquisitions * baseData.acquisitionImpactPerMonth * baseData.monthsRemaining;
+            const lumissGain = state.lumissBooths * baseData.lumissImpactPerMonth * baseData.monthsRemaining;
+            const oemGain = state.oemEnabled ? baseData.oemImpactTotal : 0;
+            
+            // 2. Internal Improvement (Calculate based on top opportunity stores)
+            // Sort gains descending to simulate fixing "best opportunities" first
+            const sortedCustGains = [...potentialNewCustGains].sort((a, b) => b - a);
+            const sortedPriceGains = [...potentialPriceGains].sort((a, b) => b - a);
+
+            let impCustGain = 0;
+            for(let i=0; i<state.improveCustCount; i++) {
+                if(i < sortedCustGains.length) impCustGain += sortedCustGains[i] * baseData.monthsRemaining;
+            }
+
+            let impPriceGain = 0;
+            for(let i=0; i<state.improvePriceCount; i++) {
+                if(i < sortedPriceGains.length) impPriceGain += sortedPriceGains[i] * baseData.monthsRemaining;
+            }
+
+            // Update Labels for Improvement
+            document.getElementById('impact-cust').textContent = "+ " + formatCurrency(impCustGain);
+            document.getElementById('impact-price').textContent = "+ " + formatCurrency(impPriceGain);
+
+            const totalAdded = acqGain + lumissGain + oemGain + impCustGain + impPriceGain;
+            const newTotal = baseData.currentForecast + totalAdded;
+            const remainingGap = baseData.targetAnnual - newTotal;
+
+            document.getElementById('sim-added-total').textContent = formatCurrency(totalAdded);
+            // document.getElementById('sim-final-total').textContent = formatCurrency(newTotal); // Element might be missing in v4 html structure above, check if exists
+            const elFinalTotal = document.getElementById('sim-final-total');
+            if(elFinalTotal) elFinalTotal.textContent = formatCurrency(newTotal);
+
+            document.getElementById('simulated-revenue-display').textContent = formatCurrency(newTotal);
+            
+            const gapBox = document.getElementById('sim-gap-box');
+            const gapText = document.getElementById('sim-gap-remain');
+            const gapDisplay = document.getElementById('simulated-gap-display');
+
+            if (remainingGap <= 0) {
+                gapText.textContent = "達成見込！ (+" + formatCurrency(Math.abs(remainingGap)) + ")";
+                gapText.classList.replace('text-rose-600', 'text-emerald-600');
+                gapBox.classList.remove('bg-rose-50', 'border-rose-200');
+                gapBox.classList.add('bg-emerald-50', 'border-emerald-200');
+                gapDisplay.textContent = "目標達成";
+                gapDisplay.classList.replace('text-indigo-500', 'text-emerald-500');
+            } else {
+                gapText.textContent = "あと " + formatCurrency(remainingGap);
+                gapText.classList.replace('text-emerald-600', 'text-rose-600');
+                gapBox.classList.remove('bg-emerald-50', 'border-emerald-200');
+                gapBox.classList.add('bg-slate-50', 'border-transparent');
+                gapDisplay.textContent = "GAP: " + (remainingGap / 100000000).toFixed(1) + "億";
+                gapDisplay.classList.replace('text-emerald-500', 'text-indigo-500');
+            }
+
+            if (waterfallChart) updateWaterfall(totalAdded);
+            if (simulationChart) updateSimulationChart(baseData.currentForecast, acqGain, lumissGain, oemGain, impCustGain + impPriceGain);
+        }
+
+        // --- MARKETING ANALYSIS LOGIC ---
+        function analyzeMarketingIssues() {
+            const alertsNew = document.getElementById('alert-new-customers');
+            const alertsPrice = document.getElementById('alert-price');
+            const alertsStar = document.getElementById('alert-star');
+            
+            alertsNew.innerHTML = '';
+            alertsPrice.innerHTML = '';
+            alertsStar.innerHTML = '';
+
+            const badNew = stores.filter(s => s.newCust < 50).sort((a, b) => a.newCust - b.newCust);
+            const badPrice = stores.filter(s => s.price < 6000).sort((a, b) => a.price - b.price);
+            const stars = stores.filter(s => s.newCust >= 70 && s.price >= 8000).sort((a, b) => b.revenue - a.revenue);
+
+            badNew.forEach(s => {
+                const div = document.createElement('div');
+                div.className = "flex justify-between items-center text-sm p-2 bg-rose-50 rounded";
+                div.innerHTML = `<span class="font-bold text-rose-800">${s.name}</span><span class="text-rose-600">${s.newCust}名</span>`;
+                alertsNew.appendChild(div);
+            });
+
+            badPrice.forEach(s => {
+                const div = document.createElement('div');
+                div.className = "flex justify-between items-center text-sm p-2 bg-amber-50 rounded";
+                div.innerHTML = `<span class="font-bold text-amber-800">${s.name}</span><span class="text-amber-600">¥${s.price.toLocaleString()}</span>`;
+                alertsPrice.appendChild(div);
+            });
+
+            stars.forEach(s => {
+                const div = document.createElement('div');
+                div.className = "flex justify-between items-center text-sm p-2 bg-emerald-50 rounded";
+                div.innerHTML = `<span class="font-bold text-emerald-800">${s.name}</span><span class="text-emerald-600">¥${(s.revenue/10000).toFixed(0)}万</span>`;
+                alertsStar.appendChild(div);
+            });
+        }
+
+        // --- CHARTS ---
+        function initCharts() {
+            // 1. Waterfall
+            const ctxWaterfall = document.getElementById('waterfallChart').getContext('2d');
+            waterfallChart = new Chart(ctxWaterfall, {
+                type: 'bar',
+                data: {
+                    labels: ['現状見込', '戦略追加分', '目標'],
+                    datasets: [{
+                        label: '売上 (億円)',
+                        data: [3.9, 0, 5.5],
+                        backgroundColor: ['#94a3b8', '#4f46e5', '#cbd5e1'],
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, title: {display: true, text: '億円'} } }
+                }
+            });
+
+            // 2. Simulation Breakdown
+            const ctxSim = document.getElementById('simulationChart').getContext('2d');
+            simulationChart = new Chart(ctxSim, {
+                type: 'bar',
+                data: {
+                    labels: ['売上構成'],
+                    datasets: [
+                        { label: '現状見込', data: [3.93], backgroundColor: '#94a3b8' },
+                        { label: '加盟店買収', data: [0], backgroundColor: '#3b82f6' },
+                        { label: 'LUMISS', data: [0], backgroundColor: '#a855f7' },
+                        { label: 'OEM', data: [0], backgroundColor: '#10b981' },
+                        { label: '店舗改善', data: [0], backgroundColor: '#f59e0b' }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    scales: { x: { stacked: true, max: 6.5 }, y: { stacked: true } }
+                }
+            });
+
+            // 3. Marketing Scatter
+            const ctxMark = document.getElementById('marketingScatterChart').getContext('2d');
+            const markData = stores.map(s => ({
+                x: s.newCust,
+                y: s.price,
+                name: s.name
+            }));
+            marketingScatterChart = new Chart(ctxMark, {
+                type: 'scatter',
+                data: {
+                    datasets: [{
+                        label: '店舗分布',
+                        data: markData,
+                        backgroundColor: (ctx) => {
+                            const price = ctx.raw?.y;
+                            const news = ctx.raw?.x;
+                            if (price < 6000 && news < 50) return '#f43f5e'; 
+                            if (price < 6000) return '#fbbf24'; 
+                            if (news < 50) return '#60a5fa'; 
+                            return '#10b981'; 
+                        }
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.raw.name + ': 新規' + context.raw.x + '名 / 単価¥' + context.raw.y;
+                                }
+                            }
+                        },
+                        annotation: {
+                            annotations: {
+                                line1: { type: 'line', yMin: 6000, yMax: 6000, borderColor: 'rgba(0,0,0,0.1)', borderWidth: 1 },
+                                line2: { type: 'line', xMin: 50, xMax: 50, borderColor: 'rgba(0,0,0,0.1)', borderWidth: 1 }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { title: {display: true, text: '月間新規客数 (名)'}, min: 0 },
+                        y: { title: {display: true, text: '客単価 (円)'}, min: 3000 }
+                    }
+                }
+            });
+        }
+
+        function updateWaterfall(addedVal) {
+            waterfallChart.data.datasets[0].data = [3.93, 3.93 + (addedVal/100000000), 5.5];
+            waterfallChart.update();
+        }
+
+        function updateSimulationChart(base, acq, lumiss, other, imp) {
+            simulationChart.data.datasets[0].data = [base / 100000000];
+            simulationChart.data.datasets[1].data = [acq / 100000000];
+            simulationChart.data.datasets[2].data = [lumiss / 100000000];
+            simulationChart.data.datasets[3].data = [other / 100000000];
+            simulationChart.data.datasets[4].data = [imp / 100000000];
+            simulationChart.update();
+        }
+
+        // --- TABLE RENDERER ---
+        function renderStoreTable(sortKey = 'status') {
+            const tbody = document.getElementById('store-table-body');
+            tbody.innerHTML = '';
+
+            const sortedStores = [...stores].sort((a, b) => {
+                if (sortKey === 'status') return b.severity - a.severity; 
+                if (sortKey === 'revenue') return b.revenue - a.revenue;
+                if (sortKey === 'newCust') return a.newCust - b.newCust; 
+                if (sortKey === 'price') return a.price - b.price; 
+                return b.revenue - a.revenue;
+            });
+
+            sortedStores.forEach(store => {
+                const tr = document.createElement('tr');
+                
+                if (store.severity === 2) { 
+                    tr.className = "status-critical";
+                } else if (store.severity === 1) { 
+                    tr.className = "status-warning";
+                } else {
+                    tr.className = "status-good hover:bg-slate-50 transition";
+                }
+
+                let tagsHtml = '';
+                store.issues.forEach(issue => {
+                    const colorClass = issue.color === 'red' ? 'badge-red' : (issue.color === 'orange' ? 'badge-orange' : 'badge-blue');
+                    tagsHtml += `<span class="badge ${colorClass}">${issue.type}</span>`;
+                });
+
+                tr.innerHTML = `
+                    <td class="px-6 py-4 font-bold text-slate-800">${store.name}</td>
+                    <td class="px-6 py-4"><span class="px-2 py-1 text-xs rounded-full ${store.type === 'Direct' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-600'}">${store.type === 'Direct' ? '直営' : '加盟'}</span></td>
+                    <td class="px-6 py-4">
+                        ${tagsHtml}
+                    </td>
+                    <td class="px-6 py-4 text-right font-mono">${formatCurrency(store.revenue)}</td>
+                    <td class="px-6 py-4 text-right font-mono ${store.newCust < 50 ? 'text-rose-600 font-bold' : ''}">${store.newCust}名</td>
+                    <td class="px-6 py-4 text-right font-mono ${store.price < 6000 ? 'text-amber-600 font-bold' : ''}">¥${store.price.toLocaleString()}</td>
+                    <td class="px-6 py-4 text-sm text-slate-600 font-medium">${store.action}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // --- UTILS ---
+        function formatCurrency(num) {
+            return new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 }).format(num);
+        }
+
+        function showSection(sectionId) {
+            ['summary', 'strategy', 'marketing', 'stores'].forEach(id => {
+                const el = document.getElementById('section-' + id);
+                const nav = document.getElementById('nav-' + id);
+                if (el) el.classList.add('hidden');
+                if (nav) {
+                    nav.classList.remove('active', 'bg-slate-50', 'border-l-indigo-600', 'text-indigo-600');
+                    if (window.innerWidth >= 768) {
+                         nav.classList.remove('bg-slate-50', 'border-l-4', 'border-indigo-600', 'text-indigo-600'); 
+                    }
+                }
+            });
+
+            document.getElementById('section-' + sectionId).classList.remove('hidden');
+            const activeNav = document.getElementById('nav-' + sectionId);
+            if (activeNav) activeNav.classList.add('active');
+            
+            document.getElementById('main-scroll').scrollTop = 0;
+        }
+
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobile-menu');
+            if (menu.classList.contains('translate-x-full')) {
+                menu.classList.remove('translate-x-full');
+            } else {
+                menu.classList.add('translate-x-full');
+            }
+        }
+
+    </script>
+</body>
+</html>
